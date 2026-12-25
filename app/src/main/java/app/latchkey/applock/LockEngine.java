@@ -16,15 +16,23 @@ final class LockEngine {
 
     private Set<String> locked = Collections.emptySet();
     private long relockDelay;
+    /** Delays for apps that do not follow the general one. */
+    private Map<String, Long> ownDelays = Collections.emptyMap();
     /** Unlocked apps: ACTIVE while in front, otherwise the time they were left. */
     private final Map<String, Long> sessions = new HashMap<>();
     private String current;
     private long quietUntil;
     private long dismissedStamp;
 
-    synchronized void configure(Set<String> lockedApps, long relockDelayMs) {
+    synchronized void configure(Set<String> lockedApps, long relockDelayMs, Map<String, Long> ownDelaysMs) {
         locked = new HashSet<>(lockedApps);
         relockDelay = relockDelayMs;
+        ownDelays = new HashMap<>(ownDelaysMs);
+    }
+
+    private long delayFor(String pkg) {
+        Long own = ownDelays.get(pkg);
+        return own == null ? relockDelay : own;
     }
 
     /**
@@ -36,13 +44,13 @@ final class LockEngine {
         if (stamp > dismissedStamp) quietUntil = 0;
         if (pkg.equals(current)) return;
         if (current != null && isActive(current)) {
-            if (relockDelay == 0) sessions.remove(current);
+            if (delayFor(current) == 0) sessions.remove(current);
             else sessions.put(current, now);
         }
         current = pkg;
         Long left = sessions.get(pkg);
         if (left != null && left != ACTIVE) {
-            if (now - left <= relockDelay) sessions.put(pkg, ACTIVE);
+            if (now - left <= delayFor(pkg)) sessions.put(pkg, ACTIVE);
             else sessions.remove(pkg);
         }
     }
@@ -57,7 +65,7 @@ final class LockEngine {
     synchronized boolean wouldLock(String pkg, long now) {
         if (!locked.contains(pkg)) return false;
         Long s = sessions.get(pkg);
-        return s == null || (s != ACTIVE && now - s > relockDelay);
+        return s == null || (s != ACTIVE && now - s > delayFor(pkg));
     }
 
     synchronized String current() { return current; }

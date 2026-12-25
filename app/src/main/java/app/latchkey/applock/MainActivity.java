@@ -42,7 +42,7 @@ import java.util.Set;
 
 /** Set-up, the app list and settings, all behind the lock. */
 public class MainActivity extends Activity {
-    private static final int PIN = 0, HOME = 1, SETTINGS = 2;
+    private static final int PIN = 0, HOME = 1, SETTINGS = 2, TIMING = 3;
     /** Time allowed in system settings, after being sent there, before App Lock locks again. */
     private static final long ERRAND_MS = 120_000;
     private static final long[] DELAYS = {0, 15_000, 60_000, 300_000, LockEngine.UNTIL_SCREEN_OFF};
@@ -101,7 +101,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (open && page != HOME) home();
+        if (open && page == TIMING) settings();
+        else if (open && page != HOME) home();
         else if (!prefs.hasPin() && onSetupPad) chooseKind();
         else super.onBackPressed();
     }
@@ -456,8 +457,11 @@ public class MainActivity extends Activity {
         col.addView(back, new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
         col.addView(Ui.text(this, "Settings", 26, R.color.text, true), Ui.below(this, Ui.WRAP, Ui.WRAP, 4));
 
-        add(col, choiceRow("Lock again", DELAY_NAMES[delayIndex()], new View.OnClickListener() {
+        add(col, choiceRow("Lock again", DELAY_NAMES[delayIndex(prefs.relockDelay())], new View.OnClickListener() {
             @Override public void onClick(View v) { pickDelay(); }
+        }));
+        add(col, choiceRow("Timing for each app", "Give some apps more or less time than the rest.", new View.OnClickListener() {
+            @Override public void onClick(View v) { timing(); }
         }));
         if (Biometric.available(this)) {
             final boolean f = prefs.fingerprint();
@@ -540,8 +544,7 @@ public class MainActivity extends Activity {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show();
     }
 
-    private int delayIndex() {
-        long d = prefs.relockDelay();
+    private static int delayIndex(long d) {
         for (int i = 0; i < DELAYS.length; i++) if (DELAYS[i] == d) return i;
         return 0;
     }
@@ -549,12 +552,72 @@ public class MainActivity extends Activity {
     private void pickDelay() {
         new AlertDialog.Builder(this)
                 .setTitle("Lock again")
-                .setSingleChoiceItems(DELAY_NAMES, delayIndex(), new DialogInterface.OnClickListener() {
+                .setSingleChoiceItems(DELAY_NAMES, delayIndex(prefs.relockDelay()), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         prefs.setRelockDelay(DELAYS[which]);
                         GuardService.sync(MainActivity.this);
                         d.dismiss();
                         settings();
+                    }
+                })
+                .show();
+    }
+
+    /** Lists the locked apps with the delay each one uses. */
+    private void timing() {
+        page = TIMING;
+        int side = Ui.dp(this, 20);
+        LinearLayout col = Ui.column(this);
+        col.setPadding(side, Ui.dp(this, 12), side, side);
+        TextView back = link("\u2190 Settings", new View.OnClickListener() {
+            @Override public void onClick(View v) { settings(); }
+        });
+        back.setPadding(0, 0, side, 0);
+        col.addView(back, new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
+        col.addView(Ui.text(this, "Timing for each app", 26, R.color.text, true), Ui.below(this, Ui.WRAP, Ui.WRAP, 4));
+
+        Map<String, Long> own = prefs.ownDelays();
+        String general = DELAY_NAMES[delayIndex(prefs.relockDelay())];
+        boolean any = false;
+        if (apps != null) {
+            for (final Entry e : apps) {
+                if (!chosen.contains(e.pkg)) continue;
+                any = true;
+                Long d = own.get(e.pkg);
+                LinearLayout r = choiceRow(e.label, d == null ? general + " (same as the rest)" : DELAY_NAMES[delayIndex(d)],
+                        new View.OnClickListener() {
+                    @Override public void onClick(View v) { pickOwnDelay(e); }
+                });
+                ImageView icon = new ImageView(this);
+                icon.setImageDrawable(e.icon);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
+                p.setMarginEnd(Ui.dp(this, 16));
+                r.addView(icon, 0, p);
+                add(col, r);
+            }
+        }
+        if (!any) {
+            col.addView(Ui.text(this, "Lock an app first, then set its timing here.", 15, R.color.text_dim, false),
+                    Ui.below(this, Ui.MATCH, Ui.WRAP, 16));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(col);
+        normalPage(sv);
+    }
+
+    private void pickOwnDelay(final Entry e) {
+        String[] names = new String[DELAY_NAMES.length + 1];
+        names[0] = "Same as the rest";
+        System.arraycopy(DELAY_NAMES, 0, names, 1, DELAY_NAMES.length);
+        Long d = prefs.ownDelays().get(e.pkg);
+        new AlertDialog.Builder(this)
+                .setTitle("Lock " + e.label + " again")
+                .setSingleChoiceItems(names, d == null ? 0 : delayIndex(d) + 1, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        prefs.setOwnDelay(e.pkg, which == 0 ? null : DELAYS[which - 1]);
+                        GuardService.sync(MainActivity.this);
+                        dialog.dismiss();
+                        timing();
                     }
                 })
                 .show();

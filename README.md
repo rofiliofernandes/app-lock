@@ -16,7 +16,7 @@ Never commit the signing key, and keep a backup. Without it, installed copies ca
 
 ## How it works
 - `GuardService` watches which app is in front, and `Cover` hides a locked one at once. It does not use accessibility, which payment apps object to.
-- `LockEngine` decides whether it needs unlocking.
+- `LockEngine` decides whether it needs unlocking, using the general delay or the app's own.
 - `LockActivity` and `Unlocker` ask for a fingerprint, and after three failed tries for the backup lock.
 - `PinHash` stores the backup lock as a salted hash. `Throttle` makes wrong tries wait: 30 s after five, doubling up to an hour.
 - `Updater` installs new releases. Android rejects any that are not signed with the same key.

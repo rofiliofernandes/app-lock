@@ -11,7 +11,8 @@ public class LogicTest {
 
     private static LockEngine engine(long delay) {
         LockEngine e = new LockEngine();
-        e.configure(new HashSet<>(Arrays.asList(CHAT, BANK)), delay);
+        e.configure(new HashSet<>(Arrays.asList(CHAT, BANK)), delay,
+                java.util.Collections.<String, Long>emptyMap());
         return e;
     }
 
@@ -52,6 +53,21 @@ public class LogicTest {
         e.foreground(HOME, 4, 20_000);
         e.foreground(CHAT, 5, 35_001);
         assertEquals(CHAT, e.needsLock(35_001));
+    }
+
+    @Test public void appsCanHaveTheirOwnDelay() {
+        LockEngine e = new LockEngine();
+        e.configure(new HashSet<>(Arrays.asList(CHAT, BANK)), 0, java.util.Collections.singletonMap(CHAT, 60_000L));
+        e.foreground(CHAT, 1, 0);
+        e.unlocked(CHAT);
+        e.foreground(BANK, 2, 1000);
+        e.unlocked(BANK);
+        e.foreground(CHAT, 3, 61_000);
+        assertNull(e.needsLock(61_000));       // its own minute has not passed
+        e.foreground(BANK, 4, 61_001);
+        assertEquals(BANK, e.needsLock(61_001)); // follows the general rule: at once
+        e.foreground(CHAT, 5, 121_002);
+        assertEquals(CHAT, e.needsLock(121_002));
     }
 
     @Test public void screenOffRelocksEvenTheAppInFront() {

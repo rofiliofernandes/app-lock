@@ -64,7 +64,7 @@ public class GuardService extends Service {
     /** Applies the current settings and starts or stops the watcher to match. */
     static void sync(Context c) {
         Prefs prefs = new Prefs(c);
-        ENGINE.configure(prefs.effectiveLocks(), prefs.relockDelay());
+        ENGINE.configure(prefs.effectiveLocks(), prefs.relockDelay(), prefs.ownDelays());
         Intent i = new Intent(c, GuardService.class);
         if (prefs.enabled() && prefs.hasPin() && Perms.required(c)) {
             try {
@@ -113,7 +113,7 @@ public class GuardService extends Service {
         keyguard = getSystemService(KeyguardManager.class);
         power = getSystemService(PowerManager.class);
         Prefs prefs = new Prefs(this);
-        ENGINE.configure(prefs.effectiveLocks(), prefs.relockDelay());
+        ENGINE.configure(prefs.effectiveLocks(), prefs.relockDelay(), prefs.ownDelays());
 
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Protection status", NotificationManager.IMPORTANCE_LOW);
         ch.setShowBadge(false);

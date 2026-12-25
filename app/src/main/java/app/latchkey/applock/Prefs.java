@@ -5,7 +5,9 @@ import android.content.SharedPreferences;
 import android.os.SystemClock;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 final class Prefs {
@@ -16,6 +18,8 @@ final class Prefs {
             "com.google.android.packageinstaller",
             "com.samsung.android.packageinstaller",
             "com.miui.packageinstaller"));
+
+    private static final String OWN_DELAY = "relock:";
 
     private final SharedPreferences p;
 
@@ -52,6 +56,23 @@ final class Prefs {
     void setGuardUninstall(boolean v) { p.edit().putBoolean("guard_uninstall", v).apply(); }
     long relockDelay() { return p.getLong("relock", 0); }
     void setRelockDelay(long ms) { p.edit().putLong("relock", ms).apply(); }
+
+    /** Relock delays of apps that have their own. */
+    Map<String, Long> ownDelays() {
+        Map<String, Long> m = new HashMap<>();
+        for (Map.Entry<String, ?> e : p.getAll().entrySet()) {
+            if (e.getKey().startsWith(OWN_DELAY)) {
+                m.put(e.getKey().substring(OWN_DELAY.length()), (Long) e.getValue());
+            }
+        }
+        return m;
+    }
+    /** @param ms null to follow the general delay again */
+    void setOwnDelay(String pkg, Long ms) {
+        SharedPreferences.Editor e = p.edit();
+        if (ms == null) e.remove(OWN_DELAY + pkg); else e.putLong(OWN_DELAY + pkg, ms);
+        e.apply();
+    }
 
     long waitMs() {
         return Throttle.remainingMs(p.getInt("fails", 0), p.getLong("failed_at", 0), SystemClock.elapsedRealtime());

@@ -2,12 +2,15 @@ package app.latchkey.applock;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.StatusBarManager;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -39,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Set-up, the app list and settings, all behind the lock. */
 public class MainActivity extends Activity {
@@ -463,6 +467,9 @@ public class MainActivity extends Activity {
         add(col, choiceRow("Timing for each app", "Give some apps more or less time than the rest.", new View.OnClickListener() {
             @Override public void onClick(View v) { timing(); }
         }));
+        add(col, choiceRow("Lock now button", "Add it to Quick Settings to lock every app with one tap.", new View.OnClickListener() {
+            @Override public void onClick(View v) { addTile(); }
+        }));
         if (Biometric.available(this)) {
             final boolean f = prefs.fingerprint();
             add(col, switchRow("Fingerprint first", "After 3 failed tries, asks for your " + prefs.kind().word + ".", f, new View.OnClickListener() {
@@ -621,6 +628,23 @@ public class MainActivity extends Activity {
                     }
                 })
                 .show();
+    }
+
+    private void addTile() {
+        if (Build.VERSION.SDK_INT < 33) {
+            Toast.makeText(this, "Swipe down twice, tap the pencil, then drag Lock now into place.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        getSystemService(StatusBarManager.class).requestAddTileService(
+                new ComponentName(this, LockNowTile.class), getString(R.string.lock_now),
+                Icon.createWithResource(this, R.drawable.ic_keyhole), getMainExecutor(), new Consumer<Integer>() {
+                    @Override public void accept(Integer result) {
+                        // 1 = already there, 2 = added
+                        if (result == 1 || result == 2) {
+                            Toast.makeText(MainActivity.this, "Lock now is in Quick Settings.", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
     }
 
     private void changeLock() {

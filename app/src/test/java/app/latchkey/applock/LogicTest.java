@@ -77,8 +77,23 @@ public class LogicTest {
         e.foreground(HOME, 2, 2);
         e.foreground(CHAT, 3, 999_999_999L);
         assertNull(e.needsLock(999_999_999L));
-        e.screenOff();
+        e.lockAll();
         assertEquals(CHAT, e.needsLock(999_999_999L));
+    }
+
+    @Test public void lockNowClosesEveryOpenApp() {
+        LockEngine e = engine(LockEngine.UNTIL_SCREEN_OFF);
+        assertEquals(0, e.openCount(0));
+        e.foreground(CHAT, 1, 1);
+        e.unlocked(CHAT);
+        e.foreground(BANK, 2, 2);
+        e.unlocked(BANK);
+        assertEquals(2, e.openCount(3));
+        e.lockAll();
+        assertEquals(0, e.openCount(4));
+        assertEquals(BANK, e.needsLock(4));    // the open app is covered at once
+        e.foreground(CHAT, 5, 5);
+        assertEquals(CHAT, e.needsLock(5));
     }
 
     @Test public void leavingThePinScreenDoesNotBounceBackButReopeningLocks() {

@@ -81,8 +81,16 @@ final class LockEngine {
         quietUntil = now + SETTLE_MS;
     }
 
-    synchronized void screenOff() {
+    /** Forgets every unlock, so each locked app asks again. */
+    synchronized void lockAll() {
         sessions.clear();
+    }
+
+    /** How many locked apps would open right now without asking. */
+    synchronized int openCount(long now) {
+        int n = 0;
+        for (String pkg : locked) if (!wouldLock(pkg, now)) n++;
+        return n;
     }
 
     private boolean isActive(String pkg) {

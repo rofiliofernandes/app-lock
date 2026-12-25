@@ -77,6 +77,13 @@ public class GuardService extends Service {
         }
     }
 
+    /** Locks everything again, including the app that is open. */
+    static void lockNow(Context c) {
+        ENGINE.lockAll();
+        GuardService g = running;
+        if (g != null) g.handler.post(g.tick); else sync(c);
+    }
+
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             handler.removeCallbacks(this);
@@ -95,7 +102,7 @@ public class GuardService extends Service {
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
-                ENGINE.screenOff();
+                ENGINE.lockAll();
                 // Put the lock screen in place now, so the app is not what shows when the phone wakes.
                 String pkg = ENGINE.needsLock(SystemClock.elapsedRealtime());
                 if (pkg != null && !pkg.equals(LockActivity.showingFor)) openLock(pkg);

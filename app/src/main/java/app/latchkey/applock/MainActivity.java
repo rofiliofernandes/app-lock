@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private long errandAt = -ERRAND_MS;
     private Unlocker unlocker;
     private List<Entry> apps;
+    private boolean loadingApps;
     private final List<Entry> shown = new ArrayList<>();
     private Set<String> chosen;
     private String filter = "";
@@ -90,6 +91,7 @@ public class MainActivity extends Activity {
         if (open && page == HOME) { // a permission may have just been granted
             GuardService.sync(this);
             refreshStatus();
+            loadApps(); // apps may have been installed or removed
         }
     }
 
@@ -258,6 +260,10 @@ public class MainActivity extends Activity {
         root.setFocusableInTouchMode(true); // keeps the keyboard closed until search is tapped
         normalPage(root);
         refreshStatus();
+        if (apps != null) {
+            sortApps(apps);
+            applyFilter();
+        }
         loadApps();
     }
 
@@ -337,29 +343,34 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Reads the installed apps again. The list on screen only changes if they did. */
     private void loadApps() {
-        if (apps != null) {
-            sortApps(apps);
-            applyFilter();
-            return;
-        }
+        if (loadingApps) return;
+        loadingApps = true;
+        final Map<String, Entry> known = new HashMap<>();
+        if (apps != null) for (Entry e : apps) known.put(e.pkg, e);
         new Thread() {
             @Override public void run() {
                 PackageManager pm = getPackageManager();
-                Map<String, Entry> found = new HashMap<>();
+                final Map<String, Entry> found = new HashMap<>();
                 for (ResolveInfo r : pm.queryIntentActivities(
                         new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
                     String pkg = r.activityInfo.packageName;
                     if (pkg.equals(getPackageName()) || found.containsKey(pkg)) continue;
-                    Entry e = new Entry();
-                    e.pkg = pkg;
-                    e.label = r.activityInfo.applicationInfo.loadLabel(pm).toString();
-                    e.icon = r.activityInfo.applicationInfo.loadIcon(pm);
+                    Entry e = known.get(pkg);
+                    if (e == null) {
+                        e = new Entry();
+                        e.pkg = pkg;
+                        e.label = r.activityInfo.applicationInfo.loadLabel(pm).toString();
+                        e.icon = r.activityInfo.applicationInfo.loadIcon(pm);
+                    }
                     found.put(pkg, e);
                 }
-                final List<Entry> all = new ArrayList<>(found.values());
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
+                        loadingApps = false;
+                        if (apps != null && found.keySet().equals(known.keySet())) return;
+                        List<Entry> all = new ArrayList<>(found.values());
                         sortApps(all);
                         apps = all;
                         applyFilter();

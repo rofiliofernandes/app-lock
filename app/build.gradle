@@ -1,0 +1,33 @@
+plugins { id "com.android.application" }
+
+def keyFile = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace "app.latchkey.applock"
+    compileSdk 34
+    defaultConfig {
+        applicationId "app.latchkey.applock"
+        minSdk 26
+        targetSdk 34
+        // GitHub sets these for each release; see .github/workflows/release.yml
+        versionCode = (System.getenv("VERSION_CODE") ?: "4") as Integer
+        versionName = System.getenv("VERSION_NAME") ?: "1.0"
+    }
+    signingConfigs {
+        release {
+            if (keyFile) {
+                storeFile file(keyFile)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias "applock"
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes { release { if (keyFile) signingConfig signingConfigs.release } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint { checkReleaseBuilds false }
+}
+dependencies { testImplementation "junit:junit:4.13.2" }

@@ -1,0 +1,9 @@
+.gradle/
+.idea/
+build/
+local.properties
+*.iml
+# Never publish the signing key: whoever has it can push an "update" to your phone.
+*.jks
+*.keystore
+signing-key.txt

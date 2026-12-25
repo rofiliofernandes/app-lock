@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">App Lock</string>
+    <!-- GitHub repository whose releases update the app -->
+    <string name="update_repo" translatable="false">rofiliofernandes/app-lock</string>
+</resources>

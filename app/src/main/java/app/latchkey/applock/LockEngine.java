@@ -1,0 +1,84 @@
+package app.latchkey.applock;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/** Decides when an app needs its PIN. No Android classes, so it can be unit tested. */
+final class LockEngine {
+    /** Relock delay meaning "stay open until the screen turns off". */
+    static final long UNTIL_SCREEN_OFF = Long.MAX_VALUE;
+    private static final long ACTIVE = -1;
+    /** After the lock screen is dismissed, time allowed for the launcher to report itself. */
+    private static final long SETTLE_MS = 1500;
+
+    private Set<String> locked = Collections.emptySet();
+    private long relockDelay;
+    /** Unlocked apps: ACTIVE while in front, otherwise the time they were left. */
+    private final Map<String, Long> sessions = new HashMap<>();
+    private String current;
+    private long quietUntil;
+    private long dismissedStamp;
+
+    synchronized void configure(Set<String> lockedApps, long relockDelayMs) {
+        locked = new HashSet<>(lockedApps);
+        relockDelay = relockDelayMs;
+    }
+
+    /**
+     * An app came to the front.
+     * @param stamp event time on the system's own event clock
+     * @param now   monotonic time
+     */
+    synchronized void foreground(String pkg, long stamp, long now) {
+        if (stamp > dismissedStamp) quietUntil = 0;
+        if (pkg.equals(current)) return;
+        if (current != null && isActive(current)) {
+            if (relockDelay == 0) sessions.remove(current);
+            else sessions.put(current, now);
+        }
+        current = pkg;
+        Long left = sessions.get(pkg);
+        if (left != null && left != ACTIVE) {
+            if (now - left <= relockDelay) sessions.put(pkg, ACTIVE);
+            else sessions.remove(pkg);
+        }
+    }
+
+    /** The app that must be covered right now, or null. */
+    synchronized String needsLock(long now) {
+        if (current == null || !locked.contains(current) || isActive(current)) return null;
+        return now < quietUntil ? null : current;
+    }
+
+    /** Whether opening this app now would need a PIN. */
+    synchronized boolean wouldLock(String pkg, long now) {
+        if (!locked.contains(pkg)) return false;
+        Long s = sessions.get(pkg);
+        return s == null || (s != ACTIVE && now - s > relockDelay);
+    }
+
+    synchronized String current() { return current; }
+
+    synchronized void unlocked(String pkg) {
+        current = pkg;
+        sessions.put(pkg, ACTIVE);
+    }
+
+    /** The person left the lock screen without unlocking. */
+    synchronized void dismissed(long stamp, long now) {
+        dismissedStamp = stamp;
+        quietUntil = now + SETTLE_MS;
+    }
+
+    synchronized void screenOff() {
+        sessions.clear();
+    }
+
+    private boolean isActive(String pkg) {
+        Long s = sessions.get(pkg);
+        return s != null && s == ACTIVE;
+    }
+}

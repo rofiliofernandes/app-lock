@@ -2,6 +2,7 @@ package app.latchkey.applock;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.app.StatusBarManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -200,6 +201,11 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused && unlocker != null) unlocker.focused();
+        if (focused && open && page == HOME) { // "Lock it" may have been tapped in the notification shade
+            chosen = prefs.chosenApps();
+            adapter.notifyDataSetChanged();
+            refreshStatus();
+        }
     }
 
     // ---- Home ----
@@ -312,6 +318,11 @@ public class MainActivity extends Activity {
         if (!Perms.battery(this)) {
             step("Keep it running", "Stops the phone from closing App Lock to save battery.",
                     new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self()));
+        }
+        if (prefs.askAboutNewApps() && !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+            step("Allow notifications", "So App Lock can ask about apps you install.",
+                    new Intent("android.settings.APP_NOTIFICATION_SETTINGS")
+                            .putExtra("android.provider.extra.APP_PACKAGE", getPackageName()));
         }
         if (!Updater.allowed(this)) {
             step("Automatic updates", "Lets App Lock install its own new versions.",
@@ -476,6 +487,10 @@ public class MainActivity extends Activity {
                 @Override public void onClick(View v) { prefs.setFingerprint(!f); settings(); }
             }));
         }
+        final boolean n = prefs.askAboutNewApps();
+        add(col, switchRow("Ask about new apps", "Offers to lock each app you install.", n, new View.OnClickListener() {
+            @Override public void onClick(View v) { prefs.setAskAboutNewApps(!n); settings(); }
+        }));
         final boolean g = prefs.guardUninstall();
         add(col, switchRow("Guard against removal", "Locks Settings and the uninstall screen.", g,
                 new View.OnClickListener() {

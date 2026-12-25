@@ -46,6 +46,7 @@ public class GuardService extends Service {
 
     static volatile GuardService running;
 
+    private final NewApps newApps = new NewApps();
     private Cover cover;
     private long switchingUntil;
     private volatile Set<String> launchers = new HashSet<>();
@@ -136,6 +137,7 @@ public class GuardService extends Service {
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screen, f);
+        registerReceiver(newApps, NewApps.filter());
         running = this;
     }
 
@@ -149,6 +151,7 @@ public class GuardService extends Service {
         running = null;
         cover.hide();
         unregisterReceiver(screen);
+        unregisterReceiver(newApps);
         handler.removeCallbacksAndMessages(null);
         thread.quit();
         super.onDestroy();

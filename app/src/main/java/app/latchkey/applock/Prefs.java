@@ -54,6 +54,8 @@ final class Prefs {
     void setFingerprint(boolean v) { p.edit().putBoolean("fingerprint", v).apply(); }
     boolean guardUninstall() { return p.getBoolean("guard_uninstall", false); }
     void setGuardUninstall(boolean v) { p.edit().putBoolean("guard_uninstall", v).apply(); }
+    boolean askAboutNewApps() { return p.getBoolean("ask_new_apps", true); }
+    void setAskAboutNewApps(boolean v) { p.edit().putBoolean("ask_new_apps", v).apply(); }
     long relockDelay() { return p.getLong("relock", 0); }
     void setRelockDelay(long ms) { p.edit().putLong("relock", ms).apply(); }
 

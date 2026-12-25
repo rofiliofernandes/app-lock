@@ -19,6 +19,7 @@ Never commit the signing key, and keep a backup. Without it, installed copies ca
 - `LockEngine` decides whether it needs unlocking, using the general delay or the app's own.
 - `LockActivity` and `Unlocker` ask for a fingerprint, and after three failed tries for the backup lock.
 - `LockNowTile` is the Quick Settings button that locks everything again.
+- `NewApps` offers to lock an app that was just installed.
 - `PinHash` stores the backup lock as a salted hash. `Throttle` makes wrong tries wait: 30 s after five, doubling up to an hour.
 - `Updater` installs new releases. Android rejects any that are not signed with the same key.
 

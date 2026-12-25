@@ -1,0 +1,65 @@
+package app.latchkey.applock;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
+final class Prefs {
+    /** Screens that can remove or disable App Lock. */
+    private static final Set<String> UNINSTALL_ROUTES = new HashSet<>(Arrays.asList(
+            "com.android.settings",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+            "com.samsung.android.packageinstaller",
+            "com.miui.packageinstaller"));
+
+    private final SharedPreferences p;
+
+    Prefs(Context c) {
+        p = c.getApplicationContext().getSharedPreferences("applock", Context.MODE_PRIVATE);
+    }
+
+    boolean hasPin() { return p.contains("pin"); }
+    String pinHash() { return p.getString("pin", null); }
+    Kind kind() { return Kind.values()[p.getInt("kind", 0)]; }
+    void setSecret(Kind kind, String hash) {
+        p.edit().putInt("kind", kind.ordinal()).putString("pin", hash).remove("fails").remove("failed_at").apply();
+    }
+
+    Set<String> chosenApps() {
+        return new HashSet<>(p.getStringSet("apps", Collections.<String>emptySet()));
+    }
+    void setChosen(String pkg, boolean on) {
+        Set<String> s = chosenApps();
+        if (on) s.add(pkg); else s.remove(pkg);
+        p.edit().putStringSet("apps", s).apply();
+    }
+    Set<String> effectiveLocks() {
+        Set<String> s = chosenApps();
+        if (guardUninstall()) s.addAll(UNINSTALL_ROUTES);
+        return s;
+    }
+
+    boolean enabled() { return p.getBoolean("enabled", true); }
+    void setEnabled(boolean v) { p.edit().putBoolean("enabled", v).apply(); }
+    boolean fingerprint() { return p.getBoolean("fingerprint", true); }
+    void setFingerprint(boolean v) { p.edit().putBoolean("fingerprint", v).apply(); }
+    boolean guardUninstall() { return p.getBoolean("guard_uninstall", false); }
+    void setGuardUninstall(boolean v) { p.edit().putBoolean("guard_uninstall", v).apply(); }
+    long relockDelay() { return p.getLong("relock", 0); }
+    void setRelockDelay(long ms) { p.edit().putLong("relock", ms).apply(); }
+
+    long waitMs() {
+        return Throttle.remainingMs(p.getInt("fails", 0), p.getLong("failed_at", 0), SystemClock.elapsedRealtime());
+    }
+    void recordFailure() {
+        // commit, so that killing the app cannot hand out free tries
+        p.edit().putInt("fails", p.getInt("fails", 0) + 1)
+                .putLong("failed_at", SystemClock.elapsedRealtime()).commit();
+    }
+    void clearFailures() { p.edit().remove("fails").remove("failed_at").apply(); }
+}

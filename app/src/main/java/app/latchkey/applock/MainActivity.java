@@ -292,7 +292,7 @@ public class MainActivity extends Activity {
             return;
         }
         final boolean on = prefs.enabled();
-        int n = chosen.size();
+        int n = lockedCount();
         String count = n == 0 ? "Pick apps below to lock them." : n == 1 ? "1 app locked" : n + " apps locked";
         LinearLayout card = switchRow(on ? "Protection is on" : "Protection is off",
                 on ? count : "Locked apps open freely.", on, new View.OnClickListener() {
@@ -318,6 +318,14 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT < 33) return;
         step("Switch greyed out?", "In App info tap \u22EE, then Allow restricted settings.",
                 new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self()));
+    }
+
+    /** Locked apps on this phone. Removed ones stay chosen, so they are locked again if reinstalled. */
+    private int lockedCount() {
+        if (apps == null) return chosen.size();
+        int n = 0;
+        for (Entry e : apps) if (chosen.contains(e.pkg)) n++;
+        return n;
     }
 
     private Uri self() { return Uri.parse("package:" + getPackageName()); }
@@ -374,6 +382,7 @@ public class MainActivity extends Activity {
                         sortApps(all);
                         apps = all;
                         applyFilter();
+                        if (page == HOME) refreshStatus();
                     }
                 });
             }

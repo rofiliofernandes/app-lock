@@ -138,6 +138,13 @@ public class LogicTest {
         assertEquals("05", p.toString());
     }
 
+    @Test public void suggestsOnlyUnansweredNewApps() {
+        java.util.Set<String> installed = new HashSet<>(Arrays.asList(CHAT, BANK, "game", "notes"));
+        java.util.Set<String> known = new HashSet<>(Arrays.asList("notes", "removed"));
+        java.util.Set<String> locked = new HashSet<>(Arrays.asList(BANK));
+        assertEquals(new HashSet<>(Arrays.asList(CHAT, "game")), NewApps.unanswered(installed, known, locked));
+    }
+
     @Test public void releaseTags() {
         assertEquals(104, Release.code("v104"));
         assertEquals(-1, Release.code("1.4"));

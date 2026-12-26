@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -326,6 +327,7 @@ public class MainActivity extends Activity {
     private void toggle(Entry e) {
         boolean on = !chosen.contains(e.pkg);
         prefs.setChosen(e.pkg, on);
+        markKnown(e.pkg); // a choice has been made, so don't suggest it later
         if (on) chosen.add(e.pkg); else chosen.remove(e.pkg);
         GuardService.sync(this);
         adapter.notifyDataSetChanged();
@@ -360,6 +362,7 @@ public class MainActivity extends Activity {
         });
         status.addView(card, Ui.below(this, Ui.MATCH, Ui.WRAP, 4));
         if (!on) return;
+        suggestNewApp();
         if (!Perms.battery(this)) {
             step("Keep it running", "Stops the phone from closing App Lock to save battery.",
                     new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self()));
@@ -438,6 +441,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         loadingApps = false;
+                        rememberApps(found.keySet());
                         if (apps != null && found.keySet().equals(known.keySet())) return;
                         List<Entry> all = new ArrayList<>(found.values());
                         sortApps(all);
@@ -448,6 +452,50 @@ public class MainActivity extends Activity {
                 });
             }
         }.start();
+    }
+
+    private void rememberApps(Set<String> installed) {
+        Set<String> known = prefs.knownApps();
+        if (known == null || !prefs.askAboutNewApps()) {
+            known = installed; // nothing counts as new
+        } else {
+            known.retainAll(installed); // an app that comes back counts as new
+        }
+        prefs.setKnownApps(known);
+    }
+
+    /** Offers one newly installed app at a time. */
+    private void suggestNewApp() {
+        Set<String> known = prefs.knownApps();
+        if (apps == null || known == null || !prefs.askAboutNewApps()) return;
+        Set<String> installed = new HashSet<>();
+        for (Entry e : apps) installed.add(e.pkg);
+        Set<String> fresh = NewApps.unanswered(installed, known, chosen);
+        for (final Entry e : apps) {
+            if (!fresh.contains(e.pkg)) continue;
+            LinearLayout r = card();
+            r.addView(Ui.labels(this, "Lock " + e.label + " too?", fresh.size() == 1 ? "Newly installed."
+                    : "Newly installed, with " + (fresh.size() - 1) + " more."));
+            r.addView(link("No", new View.OnClickListener() {
+                @Override public void onClick(View v) { answer(e, false); }
+            }));
+            r.addView(Ui.button(this, "Lock", new View.OnClickListener() {
+                @Override public void onClick(View v) { answer(e, true); }
+            }));
+            status.addView(r, Ui.below(this, Ui.MATCH, Ui.WRAP, 8));
+            return;
+        }
+    }
+
+    private void markKnown(String pkg) {
+        Set<String> known = prefs.knownApps();
+        if (known != null && known.add(pkg)) prefs.setKnownApps(known);
+        NewApps.dismiss(this, pkg);
+    }
+
+    private void answer(Entry e, boolean lock) {
+        markKnown(e.pkg);
+        if (lock && !chosen.contains(e.pkg)) toggle(e); else refreshStatus();
     }
 
     /** Locked apps first, then by name. Only on load, so rows don't jump when tapped. */

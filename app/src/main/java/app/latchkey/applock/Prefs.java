@@ -56,6 +56,12 @@ final class Prefs {
     void setGuardUninstall(boolean v) { p.edit().putBoolean("guard_uninstall", v).apply(); }
     boolean askAboutNewApps() { return p.getBoolean("ask_new_apps", true); }
     void setAskAboutNewApps(boolean v) { p.edit().putBoolean("ask_new_apps", v).apply(); }
+    /** Apps already offered for locking, or null before the first look at this phone. */
+    Set<String> knownApps() {
+        Set<String> s = p.getStringSet("known_apps", null);
+        return s == null ? null : new HashSet<>(s);
+    }
+    void setKnownApps(Set<String> apps) { p.edit().putStringSet("known_apps", new HashSet<>(apps)).apply(); }
     long relockDelay() { return p.getLong("relock", 0); }
     void setRelockDelay(long ms) { p.edit().putLong("relock", ms).apply(); }
 

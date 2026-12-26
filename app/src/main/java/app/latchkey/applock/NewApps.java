@@ -12,7 +12,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Offers to lock an app that was just installed. */
 public class NewApps extends BroadcastReceiver {
@@ -44,6 +46,19 @@ public class NewApps extends BroadcastReceiver {
             Prefs prefs = new Prefs(c);
             if (prefs.askAboutNewApps() && !prefs.chosenApps().contains(pkg)) ask(c, nm, pkg);
         }
+    }
+
+    /** The question was answered inside the app. */
+    static void dismiss(Context c, String pkg) {
+        c.getSystemService(NotificationManager.class).cancel(pkg, ID);
+    }
+
+    /** Installed apps that have not been offered yet and are not locked. */
+    static Set<String> unanswered(Set<String> installed, Set<String> known, Set<String> locked) {
+        Set<String> s = new HashSet<>(installed);
+        s.removeAll(known);
+        s.removeAll(locked);
+        return s;
     }
 
     private static void ask(Context c, NotificationManager nm, String pkg) {

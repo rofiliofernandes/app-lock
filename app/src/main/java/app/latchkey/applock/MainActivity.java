@@ -24,6 +24,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -73,7 +74,11 @@ public class MainActivity extends Activity {
     private Set<String> chosen;
     private String filter = "";
     private Adapter adapter;
-    private LinearLayout status;
+    private LinearLayout titleRow, status;
+    private EditText search;
+    private TextView cancelSearch;
+    private ListView list;
+    private boolean searching;
     private TextView empty;
 
     @Override protected void onCreate(Bundle b) {
@@ -106,7 +111,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (open && page == TIMING) settings();
+        if (open && page == HOME && searching) setSearching(false);
+        else if (open && page == TIMING) settings();
         else if (open && page != HOME) home();
         else if (!prefs.hasPin() && onSetupPad) chooseKind();
         else super.onBackPressed();
@@ -126,7 +132,7 @@ public class MainActivity extends Activity {
 
     private void normalPage(View v) {
         onSetupPad = false;
-        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+        hideKeyboard();
         setContentView(v);
         getWindow().setStatusBarColor(getColor(R.color.bg));
         boolean night = (getResources().getConfiguration().uiMode & 0x30) == 0x20;
@@ -218,20 +224,18 @@ public class MainActivity extends Activity {
         int side = Ui.dp(this, 20);
 
         LinearLayout root = Ui.column(this);
-        LinearLayout top = Ui.row(this);
-        top.setPadding(side, Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 4));
+        titleRow = Ui.row(this);
+        titleRow.setPadding(side, Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 4));
         TextView name = Ui.text(this, "App Lock", 26, R.color.text, true);
-        top.addView(name, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
-        top.addView(link("Settings", new View.OnClickListener() {
+        titleRow.addView(name, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        titleRow.addView(link("Settings", new View.OnClickListener() {
             @Override public void onClick(View v) { settings(); }
         }));
-        root.addView(top);
+        root.addView(titleRow);
 
-        status = Ui.column(this);
-        status.setPadding(side, 0, side, 0);
-        root.addView(status);
-
-        EditText search = new EditText(this);
+        LinearLayout searchRow = Ui.row(this);
+        searchRow.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 8));
+        search = new EditText(this);
         search.setHint("Search apps");
         search.setSingleLine(true);
         search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -248,27 +252,50 @@ public class MainActivity extends Activity {
                 applyFilter();
             }
         });
-        LinearLayout.LayoutParams sp = Ui.below(this, Ui.MATCH, Ui.dp(this, 48), 12);
-        sp.setMargins(side, sp.topMargin, side, Ui.dp(this, 4));
-        root.addView(search, sp);
+        search.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                if (focused) setSearching(true);
+            }
+        });
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1));
+        cancelSearch = link("Cancel", new View.OnClickListener() {
+            @Override public void onClick(View v) { setSearching(false); }
+        });
+        cancelSearch.setPadding(Ui.dp(this, 16), 0, 0, 0);
+        searchRow.addView(cancelSearch);
+        root.addView(searchRow);
 
+        // The cards scroll away with the list, and come back at the top of it.
+        LinearLayout header = Ui.column(this);
+        status = Ui.column(this);
+        status.setPadding(side, 0, side, Ui.dp(this, 8));
+        header.addView(status);
         empty = Ui.text(this, "Loading your apps\u2026", 15, R.color.text_dim, false);
         empty.setGravity(Gravity.CENTER_HORIZONTAL);
         empty.setPadding(side, Ui.dp(this, 32), side, 0);
-        root.addView(empty, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        header.addView(empty, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
 
-        ListView list = new ListView(this);
+        list = new ListView(this);
         list.setDivider(null);
         list.setSelector(android.R.color.transparent);
+        list.addHeaderView(header, null, false);
         adapter = new Adapter();
         list.setAdapter(adapter);
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
-                toggle(shown.get(pos));
+                // id is the row number without the header, which has -1
+                if (id >= 0 && id < shown.size()) toggle(shown.get((int) id));
+            }
+        });
+        list.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScroll(AbsListView v, int first, int visible, int total) {}
+            @Override public void onScrollStateChanged(AbsListView v, int state) {
+                if (state == SCROLL_STATE_TOUCH_SCROLL) hideKeyboard();
             }
         });
         root.addView(list, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         root.setFocusableInTouchMode(true); // keeps the keyboard closed until search is tapped
+        setSearching(false);
         normalPage(root);
         refreshStatus();
         if (apps != null) {
@@ -276,6 +303,24 @@ public class MainActivity extends Activity {
             applyFilter();
         }
         loadApps();
+    }
+
+    /** While searching, everything above the search box and the cards below it make room for apps. */
+    private void setSearching(boolean on) {
+        searching = on;
+        int rest = on ? View.GONE : View.VISIBLE;
+        titleRow.setVisibility(rest);
+        status.setVisibility(rest);
+        cancelSearch.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) return;
+        if (search.length() > 0) search.setText("");
+        search.clearFocus();
+        hideKeyboard();
+        list.setSelection(0);
+    }
+
+    private void hideKeyboard() {
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
     }
 
     private void toggle(Entry e) {

@@ -6,9 +6,9 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
-import android.os.SystemClock;
 
 /** The screen that covers a locked app. */
 public class LockActivity extends Activity {
@@ -33,6 +33,7 @@ public class LockActivity extends Activity {
         prefs = new Prefs(this);
         pad = new LockPad(this);
         setContentView(pad);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         load(getIntent());
     }
 
@@ -112,7 +113,7 @@ public class LockActivity extends Activity {
             unlocker.restart(false); // stay in place, ready for when the phone wakes
             return;
         }
-        GuardService.ENGINE.dismissed(System.currentTimeMillis(), SystemClock.elapsedRealtime());
+        GuardService.lockScreenClosed();
         finish();
     }
 }

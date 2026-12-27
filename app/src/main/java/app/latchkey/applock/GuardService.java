@@ -59,7 +59,7 @@ public class GuardService extends Service {
     private int ticks;
     private long lastStamp;
     private int seenAtLastStamp;
-    private String launchedFor;
+    private volatile String launchedFor;
     private long launchedAt;
 
     /** Applies the current settings and starts or stops the watcher to match. */
@@ -121,6 +121,7 @@ public class GuardService extends Service {
         keyguard = getSystemService(KeyguardManager.class);
         power = getSystemService(PowerManager.class);
         Prefs prefs = new Prefs(this);
+        ENGINE.reset();
         ENGINE.configure(prefs.effectiveLocks(), prefs.relockDelay(), prefs.ownDelays());
 
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Protection status", NotificationManager.IMPORTANCE_LOW);
@@ -169,6 +170,13 @@ public class GuardService extends Service {
         return s;
     }
 
+    /** The lock screen closed without unlocking, so a new one may be needed right away. */
+    static void lockScreenClosed() {
+        ENGINE.dismissed(System.currentTimeMillis(), SystemClock.elapsedRealtime());
+        GuardService g = running;
+        if (g != null) g.launchedFor = null;
+    }
+
     /** Takes the quick cover away. */
     static void uncover() {
         GuardService g = running;
@@ -189,13 +197,13 @@ public class GuardService extends Service {
 
         long now = SystemClock.elapsedRealtime();
         String covered = cover.pkg;
-        if (covered != null && covered.equals(ENGINE.current()) && !ENGINE.wouldLock(covered, now)) cover.hide();
+        if (covered != null && (!ENGINE.onScreen(covered) || !ENGINE.wouldLock(covered, now))) cover.hide();
         String pkg = ENGINE.needsLock(now);
         if (pkg == null || pkg.equals(LockActivity.showingFor)) return;
+        if (!pkg.equals(cover.pkg)) cover.show(pkg); // always hide it, even while a lock screen is on its way
         if (pkg.equals(launchedFor) && now - launchedAt < RELAUNCH_MS) return;
         launchedFor = pkg;
         launchedAt = now;
-        cover.show(pkg);
         openLock(pkg);
     }
 
@@ -227,13 +235,12 @@ public class GuardService extends Service {
             if (e.getEventType() == UsageEvents.Event.MOVE_TO_BACKGROUND) {
                 // The app in front pauses before the next one draws: watch closely for what comes.
                 switchingUntil = SystemClock.elapsedRealtime() + SWITCH_MS;
+                if (pkg != null) ENGINE.paused(pkg);
             }
             if (e.getEventType() != UsageEvents.Event.MOVE_TO_FOREGROUND) continue;
             if (pkg == null || POPUPS.contains(pkg)) continue;
             if (LockActivity.class.getName().equals(e.getClassName())) continue;
-            String covered = cover.pkg;
-            if (covered != null && !covered.equals(pkg) && !launchers.contains(pkg)) cover.hide(); // another app opened
-            ENGINE.foreground(pkg, t, SystemClock.elapsedRealtime());
+            ENGINE.foreground(pkg, launchers.contains(pkg), t, SystemClock.elapsedRealtime());
         }
     }
 

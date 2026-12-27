@@ -16,66 +16,72 @@ public class LogicTest {
         return e;
     }
 
+    /** One app gives way to another, as Android reports it. */
+    private static void open(LockEngine e, String pkg, long stamp, long now) {
+        if (e.current() != null) e.paused(e.current());
+        e.foreground(pkg, pkg.equals(HOME), stamp, now);
+    }
+
     @Test public void locksOnlyChosenApps() {
         LockEngine e = engine(0);
-        e.foreground(HOME, 1, 1);
+        open(e, HOME, 1, 1);
         assertNull(e.needsLock(1));
-        e.foreground(CHAT, 2, 2);
+        open(e, CHAT, 2, 2);
         assertEquals(CHAT, e.needsLock(2));
     }
 
     @Test public void unlockLastsWhileInFrontAndRelocksOnReturn() {
         LockEngine e = engine(0);
-        e.foreground(CHAT, 1, 1);
+        open(e, CHAT, 1, 1);
         e.unlocked(CHAT);
-        e.foreground(CHAT, 2, 2); // resumes after the PIN screen, or moves between its own screens
+        open(e, CHAT, 2, 2); // resumes after the PIN screen, or moves between its own screens
         assertNull(e.needsLock(9_999_999));
-        e.foreground(HOME, 3, 3);
-        e.foreground(CHAT, 4, 4);
-        assertEquals(CHAT, e.needsLock(4));
+        open(e, HOME, 3, 3);
+        open(e, CHAT, 4, 1000);
+        assertEquals(CHAT, e.needsLock(1000));
     }
 
     @Test public void unlockingOneAppDoesNotOpenAnother() {
         LockEngine e = engine(LockEngine.UNTIL_SCREEN_OFF);
-        e.foreground(CHAT, 1, 1);
+        open(e, CHAT, 1, 1);
         e.unlocked(CHAT);
-        e.foreground(BANK, 2, 2);
+        open(e, BANK, 2, 2);
         assertEquals(BANK, e.needsLock(2));
     }
 
     @Test public void relockDelay() {
         LockEngine e = engine(15_000);
-        e.foreground(CHAT, 1, 0);
+        open(e, CHAT, 1, 0);
         e.unlocked(CHAT);
-        e.foreground(HOME, 2, 1000);
-        e.foreground(CHAT, 3, 16_000);
+        open(e, HOME, 2, 1000);
+        open(e, CHAT, 3, 16_000);
         assertNull(e.needsLock(16_000));
-        e.foreground(HOME, 4, 20_000);
-        e.foreground(CHAT, 5, 35_001);
+        open(e, HOME, 4, 20_000);
+        open(e, CHAT, 5, 35_001);
         assertEquals(CHAT, e.needsLock(35_001));
     }
 
     @Test public void appsCanHaveTheirOwnDelay() {
         LockEngine e = new LockEngine();
         e.configure(new HashSet<>(Arrays.asList(CHAT, BANK)), 0, java.util.Collections.singletonMap(CHAT, 60_000L));
-        e.foreground(CHAT, 1, 0);
+        open(e, CHAT, 1, 0);
         e.unlocked(CHAT);
-        e.foreground(BANK, 2, 1000);
+        open(e, BANK, 2, 1000);
         e.unlocked(BANK);
-        e.foreground(CHAT, 3, 61_000);
+        open(e, CHAT, 3, 61_000);
         assertNull(e.needsLock(61_000));       // its own minute has not passed
-        e.foreground(BANK, 4, 61_001);
-        assertEquals(BANK, e.needsLock(61_001)); // follows the general rule: at once
-        e.foreground(CHAT, 5, 121_002);
-        assertEquals(CHAT, e.needsLock(121_002));
+        open(e, BANK, 4, 61_600);
+        assertEquals(BANK, e.needsLock(61_600)); // follows the general rule: at once
+        open(e, CHAT, 5, 121_601);
+        assertEquals(CHAT, e.needsLock(121_601));
     }
 
     @Test public void screenOffRelocksEvenTheAppInFront() {
         LockEngine e = engine(LockEngine.UNTIL_SCREEN_OFF);
-        e.foreground(CHAT, 1, 1);
+        open(e, CHAT, 1, 1);
         e.unlocked(CHAT);
-        e.foreground(HOME, 2, 2);
-        e.foreground(CHAT, 3, 999_999_999L);
+        open(e, HOME, 2, 2);
+        open(e, CHAT, 3, 999_999_999L);
         assertNull(e.needsLock(999_999_999L));
         e.lockAll();
         assertEquals(CHAT, e.needsLock(999_999_999L));
@@ -84,32 +90,71 @@ public class LogicTest {
     @Test public void lockNowClosesEveryOpenApp() {
         LockEngine e = engine(LockEngine.UNTIL_SCREEN_OFF);
         assertEquals(0, e.openCount(0));
-        e.foreground(CHAT, 1, 1);
+        open(e, CHAT, 1, 1);
         e.unlocked(CHAT);
-        e.foreground(BANK, 2, 2);
+        open(e, BANK, 2, 2);
         e.unlocked(BANK);
         assertEquals(2, e.openCount(3));
         e.lockAll();
         assertEquals(0, e.openCount(4));
         assertEquals(BANK, e.needsLock(4));    // the open app is covered at once
-        e.foreground(CHAT, 5, 5);
+        open(e, CHAT, 5, 5);
         assertEquals(CHAT, e.needsLock(5));
     }
 
     @Test public void leavingThePinScreenDoesNotBounceBackButReopeningLocks() {
         LockEngine e = engine(0);
-        e.foreground(CHAT, 100, 100);
+        open(e, CHAT, 100, 100);
+        e.paused(CHAT);                        // covered by the lock screen
         e.dismissed(200, 200);
         assertNull(e.needsLock(300));          // launcher has not reported yet
-        e.foreground(CHAT, 150, 310);          // late report from before the dismissal
-        assertNull(e.needsLock(320));
-        e.foreground(CHAT, 400, 420);          // really reopened
-        assertEquals(CHAT, e.needsLock(420));
+        open(e, CHAT, 190, 310);               // it came back, whenever that was reported
+        assertEquals(CHAT, e.needsLock(310));
+    }
+
+    @Test public void splitScreenLocksEachAppOnce() {
+        LockEngine e = engine(0);
+        e.foreground(CHAT, false, 1, 0);
+        e.foreground("game", false, 2, 1);
+        assertEquals(CHAT, e.needsLock(2));    // locked, though the free app came last
+        e.foreground(BANK, false, 3, 3);
+        assertEquals(BANK, e.needsLock(4));
+        for (String pkg : new String[] {BANK, CHAT}) {
+            e.paused(CHAT); e.paused(BANK);    // the lock screen covers both
+            e.unlocked(pkg);
+            e.foreground(CHAT, false, 5, 100);
+            e.foreground(BANK, false, 6, 101);
+        }
+        assertNull(e.needsLock(200));
+        e.foreground(HOME, true, 7, 5000);
+        assertNull(e.needsLock(5000));
+        e.foreground(CHAT, false, 8, 9000);
+        assertEquals(CHAT, e.needsLock(9000));
+    }
+
+    @Test public void goingHomeLocksWithoutGrace() {
+        LockEngine e = engine(0);
+        open(e, CHAT, 1, 1);
+        e.unlocked(CHAT);
+        open(e, HOME, 2, 1000);
+        open(e, CHAT, 3, 1100);
+        assertEquals(CHAT, e.needsLock(1100));
+    }
+
+    @Test public void restartForgetsUnlocks() {
+        LockEngine e = engine(LockEngine.UNTIL_SCREEN_OFF);
+        open(e, CHAT, 1, 1);
+        e.unlocked(CHAT);
+        e.reset();
+        assertNull(e.needsLock(5000));
+        open(e, CHAT, 2, 6000);
+        assertEquals(CHAT, e.needsLock(6000));
     }
 
     @Test public void dismissalFailsSafe() {
         LockEngine e = engine(0);
-        e.foreground(CHAT, 100, 100);
+        open(e, CHAT, 100, 100);
+        e.paused(CHAT);
         e.dismissed(200, 200);
         assertEquals(CHAT, e.needsLock(1701)); // still in front: lock again
     }
@@ -118,10 +163,10 @@ public class LogicTest {
         LockEngine e = engine(15_000);
         assertTrue(e.wouldLock(CHAT, 0));
         assertFalse(e.wouldLock(HOME, 0));
-        e.foreground(CHAT, 1, 0);
+        open(e, CHAT, 1, 0);
         e.unlocked(CHAT);
         assertFalse(e.wouldLock(CHAT, 1));
-        e.foreground(HOME, 2, 1000);
+        open(e, HOME, 2, 1000);
         assertFalse(e.wouldLock(CHAT, 16_000));
         assertTrue(e.wouldLock(CHAT, 16_001));
     }

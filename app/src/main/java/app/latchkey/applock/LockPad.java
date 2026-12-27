@@ -85,7 +85,8 @@ final class LockPad extends ScrollView {
         password = new EditText(c);
         password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         password.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+                | EditorInfo.IME_FLAG_NO_FULLSCREEN | 0x1000000); // IME_FLAG_NO_PERSONALIZED_LEARNING
+        setImportantForAutofill(8); // NO_EXCLUDE_DESCENDANTS: never offer to save the password
         password.setFilters(new InputFilter[] {new InputFilter.LengthFilter(MAX_PASSWORD)});
         password.setTextColor(c.getColor(android.R.color.white));
         password.setTextSize(18);
@@ -177,6 +178,11 @@ final class LockPad extends ScrollView {
     void verify(Drawable image, String heading, final String note, final Prefs prefs, final Runnable success) {
         show(prefs.kind(), image, heading, note, new OnSecret() {
             @Override public void entered(final String secret) {
+                if (prefs.waitMs() > 0) { // wrong tries on another lock screen count here too
+                    clear();
+                    countDown(prefs, note);
+                    return;
+                }
                 setBusy(true);
                 new Thread() {
                     @Override public void run() {

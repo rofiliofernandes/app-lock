@@ -86,9 +86,11 @@ final class Prefs {
         return Throttle.remainingMs(p.getInt("fails", 0), p.getLong("failed_at", 0), SystemClock.elapsedRealtime());
     }
     void recordFailure() {
-        // commit, so that killing the app cannot hand out free tries
-        p.edit().putInt("fails", p.getInt("fails", 0) + 1)
-                .putLong("failed_at", SystemClock.elapsedRealtime()).commit();
+        synchronized (Prefs.class) {
+            // commit, so that killing the app cannot hand out free tries
+            p.edit().putInt("fails", p.getInt("fails", 0) + 1)
+                    .putLong("failed_at", SystemClock.elapsedRealtime()).commit();
+        }
     }
     void clearFailures() { p.edit().remove("fails").remove("failed_at").apply(); }
 }

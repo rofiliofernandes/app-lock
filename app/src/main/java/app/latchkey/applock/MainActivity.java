@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
     private Prefs prefs;
     private int page = PIN;
     private boolean open;
+    private AlertDialog dialog;
     /** During first set-up, whether the keypad (rather than the choice of lock) is showing. */
     private boolean onSetupPad;
     private long errandAt = -ERRAND_MS;
@@ -90,6 +91,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs = new Prefs(this);
         Updater.schedule(this);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); // keep the list of locked apps private
         if (!prefs.hasPin()) chooseKind();
     }
 
@@ -113,6 +115,7 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         super.onStop();
         closeUnlocker();
+        closeDialog(); // or it would still work on top of the lock screen
     }
 
     @Override public void onBackPressed() {
@@ -158,6 +161,7 @@ public class MainActivity extends Activity {
 
     /** Picks PIN, password or pattern, then sets it. */
     private void chooseKind() {
+        if (!allowed()) return;
         page = open ? SETTINGS : PIN;
         int side = Ui.dp(this, 12);
         LinearLayout col = Ui.column(this);
@@ -176,6 +180,7 @@ public class MainActivity extends Activity {
     }
 
     private void chooseStep(final LockPad pad, final Kind k, String note) {
+        if (!allowed()) return;
         pad.show(k, null, "Create your " + k.word, note, new LockPad.OnSecret() {
             @Override public void entered(final String first) {
                 pad.show(k, null, "Once more", "Repeat your " + k.word + " to confirm it.", new LockPad.OnSecret() {
@@ -184,6 +189,7 @@ public class MainActivity extends Activity {
                             chooseStep(pad, k, "Those two did not match. Start again.");
                             return;
                         }
+                        if (!allowed()) return;
                         prefs.setSecret(k, PinHash.create(second));
                         open = true;
                         home();
@@ -194,8 +200,17 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void closeDialog() {
+        if (dialog != null) dialog.dismiss();
+        dialog = null;
+    }
+
+    /** Whether pages behind the lock may be shown: after unlocking, or before any lock exists. */
+    private boolean allowed() { return open || !prefs.hasPin(); }
+
     private void gate() {
         open = false;
+        closeDialog();
         LockPad pad = lockPage();
         unlocker = new Unlocker(this, pad, prefs, null, "Open App Lock", new Runnable() {
             @Override public void run() {
@@ -225,6 +240,7 @@ public class MainActivity extends Activity {
     // ---- Home ----
 
     private void home() {
+        if (!open) return;
         page = HOME;
         filter = "";
         chosen = prefs.chosenApps();
@@ -570,6 +586,7 @@ public class MainActivity extends Activity {
     // ---- Settings ----
 
     private void settings() {
+        if (!open) return;
         page = SETTINGS;
         int side = Ui.dp(this, 12);
         LinearLayout col = Ui.column(this);
@@ -653,7 +670,8 @@ public class MainActivity extends Activity {
     }
 
     private void confirmGuard() {
-        new AlertDialog.Builder(this)
+        closeDialog();
+        dialog = new AlertDialog.Builder(this)
                 .setTitle("Guard against removal?")
                 .setMessage("If your fingerprint stops working and you forget your " + prefs.kind().word + ", you will have to restart the phone in safe mode to uninstall App Lock.")
                 .setPositiveButton("Turn on", new DialogInterface.OnClickListener() {
@@ -702,7 +720,8 @@ public class MainActivity extends Activity {
     }
 
     private void pickDelay() {
-        new AlertDialog.Builder(this)
+        closeDialog();
+        dialog = new AlertDialog.Builder(this)
                 .setTitle("Lock again")
                 .setSingleChoiceItems(DELAY_NAMES, delayIndex(prefs.relockDelay()), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
@@ -717,6 +736,7 @@ public class MainActivity extends Activity {
 
     /** Lists the locked apps with the delay each one uses. */
     private void timing() {
+        if (!open) return;
         page = TIMING;
         int side = Ui.dp(this, 12);
         LinearLayout col = Ui.column(this);
@@ -762,7 +782,8 @@ public class MainActivity extends Activity {
         names[0] = "Same as the rest";
         System.arraycopy(DELAY_NAMES, 0, names, 1, DELAY_NAMES.length);
         Long d = prefs.ownDelays().get(e.pkg);
-        new AlertDialog.Builder(this)
+        closeDialog();
+        dialog = new AlertDialog.Builder(this)
                 .setTitle("Lock " + e.label + " again")
                 .setSingleChoiceItems(names, d == null ? 0 : delayIndex(d) + 1, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {

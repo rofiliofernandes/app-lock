@@ -25,7 +25,8 @@ Never commit the signing key, and keep a backup. Without it, installed copies ca
 
 ## Limits
 - Android reports an app just as it opens, so on a slow or busy phone a locked app may still show very briefly.
-- Split screen and pop-up windows are not specially handled.
+- Picture-in-picture windows, and second copies of an app such as Dual Messenger, are not covered.
+- Anyone whose fingerprint is saved on the phone can open locked apps.
 - Notifications and recent-app previews of locked apps are not hidden.
 - It deters people holding your phone. It does not encrypt anything, and safe mode turns it off.
 - Google Play does not allow apps that update themselves, so a Play version would need `Updater` removed.

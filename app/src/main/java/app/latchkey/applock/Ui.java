@@ -51,7 +51,7 @@ final class Ui {
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(c, 48));
         t.setPadding(dp(c, 18), 0, dp(c, 18), 0);
-        t.setBackground(pressable(c, R.color.highlight, 10));
+        t.setBackground(pressable(c, R.color.highlight, 24));
         t.setOnClickListener(l);
         return t;
     }

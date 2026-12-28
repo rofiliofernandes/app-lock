@@ -72,9 +72,8 @@ final class LockPad extends ScrollView {
         for (String[] r : rows) {
             LinearLayout row = Ui.row(c);
             for (String k : r) {
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 60));
-                int m = Ui.dp(c, 4);
-                p.setMargins(m, m, m, m);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.dp(c, 70), Ui.dp(c, 70));
+                p.setMargins(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 12), Ui.dp(c, 4));
                 row.addView(key(k), p);
             }
             keys.addView(row);
@@ -92,7 +91,7 @@ final class LockPad extends ScrollView {
         password.setTextSize(18);
         password.setContentDescription("Password");
         password.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
-        password.setBackground(Ui.tile(c, R.color.ink_raised, 10));
+        password.setBackground(Ui.tile(c, R.color.ink_raised, 26));
         password.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override public boolean onEditorAction(TextView v, int action, KeyEvent e) {
                 if (e == null || e.getAction() == KeyEvent.ACTION_DOWN) submit(password.getText().toString());
@@ -232,7 +231,7 @@ final class LockPad extends ScrollView {
         boolean ok = k.equals("\u2713"), del = k.equals("\u232B");
         TextView t = Ui.text(c, k, 24, ok ? R.color.ink : android.R.color.white, true);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.pressable(c, ok ? R.color.highlight : R.color.ink_raised, 14));
+        t.setBackground(Ui.pressable(c, ok ? R.color.highlight : R.color.ink_raised, 35));
         if (ok) t.setContentDescription("Enter");
         if (del) t.setContentDescription("Delete");
         t.setOnClickListener(new OnClickListener() {

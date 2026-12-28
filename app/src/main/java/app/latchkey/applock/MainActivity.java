@@ -10,8 +10,12 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -155,12 +159,12 @@ public class MainActivity extends Activity {
     /** Picks PIN, password or pattern, then sets it. */
     private void chooseKind() {
         page = open ? SETTINGS : PIN;
-        int side = Ui.dp(this, 20);
+        int side = Ui.dp(this, 12);
         LinearLayout col = Ui.column(this);
         col.setPadding(side, Ui.dp(this, 32), side, side);
-        col.addView(Ui.text(this, "Choose a backup lock", 26, R.color.text, true));
-        col.addView(Ui.text(this, "Your fingerprint opens locked apps. If it fails 3 times, App Lock asks for this instead. "
-                + "Write it down: it cannot be recovered.", 15, R.color.text_dim, false), Ui.below(this, Ui.MATCH, Ui.WRAP, 6));
+        col.addView(inset(Ui.text(this, "Choose a backup lock", 28, R.color.text, true)));
+        col.addView(inset(Ui.text(this, "Your fingerprint opens locked apps. If it fails 3 times, App Lock asks for this instead. "
+                + "Write it down: it cannot be recovered.", 15, R.color.text_dim, false)), Ui.below(this, Ui.MATCH, Ui.WRAP, 6));
         for (final Kind k : Kind.values()) {
             add(col, choiceRow(k.title(), k.rule, new View.OnClickListener() {
                 @Override public void onClick(View v) { chooseStep(lockPage(), k, k.rule); }
@@ -225,12 +229,12 @@ public class MainActivity extends Activity {
         filter = "";
         chosen = prefs.chosenApps();
         GuardService.sync(this);
-        int side = Ui.dp(this, 20);
+        int side = Ui.dp(this, 12);
 
         LinearLayout root = Ui.column(this);
         titleRow = Ui.row(this);
-        titleRow.setPadding(side, Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 4));
-        TextView name = Ui.text(this, "App Lock", 26, R.color.text, true);
+        titleRow.setPadding(Ui.dp(this, 24), Ui.dp(this, 28), Ui.dp(this, 12), Ui.dp(this, 12));
+        TextView name = Ui.text(this, "App Lock", 32, R.color.text, true);
         titleRow.addView(name, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         titleRow.addView(link("Settings", new View.OnClickListener() {
             @Override public void onClick(View v) { settings(); }
@@ -246,8 +250,8 @@ public class MainActivity extends Activity {
         search.setTextColor(getColor(R.color.text));
         search.setHintTextColor(getColor(R.color.text_dim));
         search.setTextSize(16);
-        search.setBackground(Ui.tile(this, R.color.card, 10));
-        search.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+        search.setBackground(Ui.tile(this, R.color.card, 24));
+        search.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), 0);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -265,14 +269,14 @@ public class MainActivity extends Activity {
         cancelSearch = link("Cancel", new View.OnClickListener() {
             @Override public void onClick(View v) { setSearching(false); }
         });
-        cancelSearch.setPadding(Ui.dp(this, 16), 0, 0, 0);
+        cancelSearch.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 12), 0);
         searchRow.addView(cancelSearch);
         root.addView(searchRow);
 
         // The cards scroll away with the list, and come back at the top of it.
         LinearLayout header = Ui.column(this);
         status = Ui.column(this);
-        status.setPadding(side, 0, side, Ui.dp(this, 8));
+        status.setPadding(0, 0, 0, Ui.dp(this, 12));
         header.addView(status);
         empty = Ui.text(this, "Loading your apps\u2026", 15, R.color.text_dim, false);
         empty.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -282,6 +286,9 @@ public class MainActivity extends Activity {
         list = new ListView(this);
         list.setDivider(null);
         list.setSelector(android.R.color.transparent);
+        list.setPadding(side, 0, side, side);
+        list.setClipToPadding(false);
+        list.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
         list.addHeaderView(header, null, false);
         adapter = new Adapter();
         list.setAdapter(adapter);
@@ -340,7 +347,7 @@ public class MainActivity extends Activity {
     private void refreshStatus() {
         status.removeAllViews();
         if (!Perms.required(this)) {
-            status.addView(Ui.text(this, "Two permissions are needed before locking works.", 15, R.color.text_dim, false));
+            status.addView(inset(Ui.text(this, "Two permissions are needed before locking works.", 15, R.color.text_dim, false)));
             if (!Perms.usage(this)) {
                 step("Usage access", "Shows App Lock which app was just opened.",
                         new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
@@ -535,7 +542,7 @@ public class MainActivity extends Activity {
             if (v == null) {
                 LinearLayout r = Ui.row(c);
                 r.setMinimumHeight(Ui.dp(c, 64));
-                r.setPadding(Ui.dp(c, 20), 0, Ui.dp(c, 20), 0);
+                r.setPadding(Ui.dp(c, 24), 0, Ui.dp(c, 20), 0);
                 r.addView(new ImageView(c), new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40)));
                 TextView t = Ui.text(c, "", 16, R.color.text, false);
                 t.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 12), 0);
@@ -545,6 +552,12 @@ public class MainActivity extends Activity {
             }
             Entry e = shown.get(i);
             LinearLayout r = (LinearLayout) v;
+            // Together the rows form one card: only its first and last rows have rounded corners.
+            float top = i == 0 ? Ui.dp(c, 26) : 0, end = i == shown.size() - 1 ? Ui.dp(c, 26) : 0;
+            GradientDrawable part = new GradientDrawable();
+            part.setColor(getColor(R.color.card));
+            part.setCornerRadii(new float[] {top, top, top, top, end, end, end, end});
+            r.setBackground(part);
             ((ImageView) r.getChildAt(0)).setImageDrawable(e.icon);
             ((TextView) r.getChildAt(1)).setText(e.label);
             Switch s = (Switch) r.getChildAt(2);
@@ -558,15 +571,15 @@ public class MainActivity extends Activity {
 
     private void settings() {
         page = SETTINGS;
-        int side = Ui.dp(this, 20);
+        int side = Ui.dp(this, 12);
         LinearLayout col = Ui.column(this);
         col.setPadding(side, Ui.dp(this, 12), side, side);
         TextView back = link("\u2190 Apps", new View.OnClickListener() {
             @Override public void onClick(View v) { home(); }
         });
-        back.setPadding(0, 0, side, 0);
+        back.setPadding(side, 0, side, 0);
         col.addView(back, new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
-        col.addView(Ui.text(this, "Settings", 26, R.color.text, true), Ui.below(this, Ui.WRAP, Ui.WRAP, 4));
+        col.addView(inset(Ui.text(this, "Settings", 32, R.color.text, true)), Ui.below(this, Ui.WRAP, Ui.WRAP, 4));
 
         add(col, choiceRow("Lock again", DELAY_NAMES[delayIndex(prefs.relockDelay())], new View.OnClickListener() {
             @Override public void onClick(View v) { pickDelay(); }
@@ -603,14 +616,35 @@ public class MainActivity extends Activity {
         }));
         TextView note = Ui.text(this, "No ads. The internet is used only to fetch updates from GitHub. Your lock and app list stay on this phone.",
                 14, R.color.text_dim, false);
-        col.addView(note, Ui.below(this, Ui.MATCH, Ui.WRAP, 20));
+        col.addView(inset(note), Ui.below(this, Ui.MATCH, Ui.WRAP, 20));
 
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         normalPage(sv);
     }
 
-    private void add(LinearLayout col, View v) { col.addView(v, Ui.below(this, Ui.MATCH, Ui.WRAP, 10)); }
+    /** Adds a row. Rows that follow each other share one rounded card, with a line between them. */
+    private void add(LinearLayout col, View row) {
+        View last = col.getChildAt(col.getChildCount() - 1);
+        LinearLayout group;
+        if (last != null && "group".equals(last.getTag())) {
+            group = (LinearLayout) last;
+            View line = new View(this);
+            line.setBackgroundColor(getColor(R.color.line));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.MATCH, Math.max(1, Ui.dp(this, .75f)));
+            p.setMarginStart(Ui.dp(this, 24));
+            p.setMarginEnd(Ui.dp(this, 24));
+            group.addView(line, p);
+        } else {
+            group = Ui.column(this);
+            group.setTag("group");
+            group.setBackground(Ui.tile(this, R.color.card, 26));
+            group.setClipToOutline(true);
+            col.addView(group, Ui.below(this, Ui.MATCH, Ui.WRAP, 16));
+        }
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30808080), null, new ColorDrawable(-1)));
+        group.addView(row, new LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+    }
 
     private void setGuard(boolean on) {
         prefs.setGuardUninstall(on);
@@ -684,15 +718,15 @@ public class MainActivity extends Activity {
     /** Lists the locked apps with the delay each one uses. */
     private void timing() {
         page = TIMING;
-        int side = Ui.dp(this, 20);
+        int side = Ui.dp(this, 12);
         LinearLayout col = Ui.column(this);
         col.setPadding(side, Ui.dp(this, 12), side, side);
         TextView back = link("\u2190 Settings", new View.OnClickListener() {
             @Override public void onClick(View v) { settings(); }
         });
-        back.setPadding(0, 0, side, 0);
+        back.setPadding(side, 0, side, 0);
         col.addView(back, new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
-        col.addView(Ui.text(this, "Timing for each app", 26, R.color.text, true), Ui.below(this, Ui.WRAP, Ui.WRAP, 4));
+        col.addView(inset(Ui.text(this, "Timing for each app", 32, R.color.text, true)), Ui.below(this, Ui.WRAP, Ui.WRAP, 4));
 
         Map<String, Long> own = prefs.ownDelays();
         String general = DELAY_NAMES[delayIndex(prefs.relockDelay())];
@@ -776,10 +810,16 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    /** Lines text outside the cards up with the text inside them. */
+    private TextView inset(TextView t) {
+        t.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        return t;
+    }
+
     private LinearLayout card() {
         LinearLayout r = Ui.row(this);
-        r.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        r.setBackground(Ui.pressable(this, R.color.card, 14));
+        r.setPadding(Ui.dp(this, 24), Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16));
+        r.setBackground(Ui.pressable(this, R.color.card, 26));
         return r;
     }
 

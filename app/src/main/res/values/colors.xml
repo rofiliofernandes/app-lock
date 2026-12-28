@@ -1,11 +1,15 @@
 <resources>
-    <color name="ink">#17181C</color>
-    <color name="ink_raised">#26282F</color>
-    <color name="key_yellow">#FFD23F</color>
-    <color name="bg">#F3F4F0</color>
+    <!-- Android 12 and later use the phone's own palette instead: see values-v31 -->
+    <color name="ink">#14161A</color>
+    <color name="ink_raised">#2A2D34</color>
+    <color name="highlight">#B4C5FF</color>
+    <color name="bg">#F2F3F7</color>
     <color name="card">#FFFFFF</color>
-    <color name="text">#17181C</color>
-    <color name="text_dim">#5A5D66</color>
-    <color name="line">#DDDFD8</color>
-    <color name="accent">#6B5600</color>
+    <color name="text">#191B20</color>
+    <color name="text_dim">#5C5F68</color>
+    <color name="line">#E3E4E9</color>
+    <color name="accent">#3B56B0</color>
+    <color name="switch_off">#8E919A</color>
+    <color name="icon_bg">#4453C4</color>
+    <color name="switch_on">#3B56B0</color>
 </resources>

@@ -110,7 +110,7 @@ final class LockPad extends ScrollView {
         });
         col.addView(pattern, Ui.below(c, Ui.dp(c, 288), Ui.dp(c, 288), 8));
 
-        link = Ui.text(c, "Use fingerprint", 16, R.color.key_yellow, true);
+        link = Ui.text(c, "Use fingerprint", 16, R.color.highlight, true);
         link.setGravity(Gravity.CENTER);
         link.setMinHeight(Ui.dp(c, 48));
         link.setPadding(pad, 0, pad, 0);
@@ -139,7 +139,7 @@ final class LockPad extends ScrollView {
         main.removeCallbacksAndMessages(null);
         if (image == null) {
             icon.setImageResource(R.drawable.ic_keyhole);
-            icon.setColorFilter(getContext().getColor(R.color.key_yellow));
+            icon.setColorFilter(getContext().getColor(R.color.highlight));
         } else {
             icon.clearColorFilter();
             icon.setImageDrawable(image);
@@ -232,7 +232,7 @@ final class LockPad extends ScrollView {
         boolean ok = k.equals("\u2713"), del = k.equals("\u232B");
         TextView t = Ui.text(c, k, 24, ok ? R.color.ink : android.R.color.white, true);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.pressable(c, ok ? R.color.key_yellow : R.color.ink_raised, 14));
+        t.setBackground(Ui.pressable(c, ok ? R.color.highlight : R.color.ink_raised, 14));
         if (ok) t.setContentDescription("Enter");
         if (del) t.setContentDescription("Delete");
         t.setOnClickListener(new OnClickListener() {
@@ -287,7 +287,7 @@ final class LockPad extends ScrollView {
         for (int i = 0; i < MAX_PIN; i++) {
             View d = dots.getChildAt(i);
             boolean on = i < pin.length();
-            d.setBackground(Ui.tile(getContext(), on ? R.color.key_yellow : R.color.ink_raised, 6));
+            d.setBackground(Ui.tile(getContext(), on ? R.color.highlight : R.color.ink_raised, 6));
             d.setVisibility(on || i < MIN ? VISIBLE : GONE);
         }
         dots.setContentDescription(pin.length() + " digits entered");

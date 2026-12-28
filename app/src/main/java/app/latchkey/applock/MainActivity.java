@@ -127,6 +127,7 @@ public class MainActivity extends Activity {
         LockPad pad = new LockPad(this);
         setContentView(pad);
         getWindow().setStatusBarColor(getColor(R.color.ink));
+        getWindow().setNavigationBarColor(getColor(R.color.ink));
         getWindow().getDecorView().setSystemUiVisibility(0);
         return pad;
     }
@@ -136,8 +137,10 @@ public class MainActivity extends Activity {
         hideKeyboard();
         setContentView(v);
         getWindow().setStatusBarColor(getColor(R.color.bg));
+        getWindow().setNavigationBarColor(getColor(R.color.bg));
         boolean night = (getResources().getConfiguration().uiMode & 0x30) == 0x20;
-        getWindow().getDecorView().setSystemUiVisibility(night ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(night ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10); // SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
     /** Notifications say when protection is paused or an update needs a tap. */

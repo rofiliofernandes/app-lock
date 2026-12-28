@@ -30,7 +30,7 @@ final class Ui {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(c.getColor(colorRes));
-        t.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        t.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT); // follows the phone's chosen font
         return t;
     }
 
@@ -45,13 +45,13 @@ final class Ui {
         return new RippleDrawable(ColorStateList.valueOf(0x40808080), tile(c, colorRes, radiusDp), null);
     }
 
-    /** Yellow action button. */
+    /** Highlighted action button. */
     static TextView button(Context c, String s, View.OnClickListener l) {
         TextView t = text(c, s, 15, R.color.ink, true);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(c, 48));
         t.setPadding(dp(c, 18), 0, dp(c, 18), 0);
-        t.setBackground(pressable(c, R.color.key_yellow, 10));
+        t.setBackground(pressable(c, R.color.highlight, 10));
         t.setOnClickListener(l);
         return t;
     }
@@ -73,8 +73,10 @@ final class Ui {
         Switch s = new Switch(c);
         s.setClickable(false);
         s.setFocusable(false);
-        s.setTrackTintList(c.getColorStateList(R.color.switch_track));
-        s.setThumbTintList(c.getColorStateList(R.color.switch_thumb));
+        s.setTrackResource(R.drawable.switch_track);
+        s.setThumbResource(R.drawable.switch_thumb);
+        s.setSwitchMinWidth(dp(c, 46));
+        s.setBackground(null);
         return s;
     }
 

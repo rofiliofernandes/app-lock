@@ -21,7 +21,7 @@ final class PatternView extends View {
     PatternView(Context c, OnDrawn l) {
         super(c);
         listener = l;
-        line.setColor(c.getColor(R.color.key_yellow));
+        line.setColor(c.getColor(R.color.highlight));
         line.setStrokeWidth(Ui.dp(c, 6));
         line.setStrokeCap(Paint.Cap.ROUND);
         setContentDescription("Pattern grid, 3 by 3 dots");
@@ -47,7 +47,7 @@ final class PatternView extends View {
         }
         for (int i = 0; i < 9; i++) {
             boolean on = path.has(i);
-            dot.setColor(on ? getContext().getColor(R.color.key_yellow) : 0xFF8A8D96);
+            dot.setColor(on ? getContext().getColor(R.color.highlight) : 0xFF8A8D96);
             canvas.drawCircle(x(i), y(i), Ui.dp(getContext(), on ? 13 : 8), dot);
         }
     }
